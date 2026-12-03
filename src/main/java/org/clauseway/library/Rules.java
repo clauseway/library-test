@@ -17,7 +17,7 @@ import static org.clauseway.logic.nogoods.Exclusion.exclude;
 import static org.clauseway.logic.unification.structures.LOption.none;
 import static org.clauseway.logic.unification.structures.LOption.some;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
-import static org.clauseway.pldb.relations.markers.Aggregating.aggregating;
+import static org.clauseway.pldb.relations.markers.Aggregating.countInt;
 import static org.clauseway.pldb.relations.markers.Aggregating.min;
 import static org.clauseway.pldb.relations.markers.Ignored.ignored;
 
@@ -28,16 +28,9 @@ import org.clauseway.logic.unification.structures.LOption;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.pldb.AnswerSource;
 import java.time.LocalDate;
-import java.util.stream.Collectors;
-import org.clauseway.pldb.relations.aggregations.Aggregation;
-import org.clauseway.pldb.relations.aggregations.Aggregations;
 import org.clauseway.pldb.relations.literals.Literal;
 
 final class Rules {
-
-	/** The loans of a group, counted as an int: a tier's loan limit is one. */
-	private static final Aggregation<Integer, Integer> LOANS =
-			Aggregations.of(Rules.class, "count", Collectors.summingInt(loan -> 1));
 
 	private final AnswerSource db;
 
@@ -86,7 +79,7 @@ final class Rules {
 	private Goal activeLoans(Unifiable<Integer> memberId, Unifiable<Integer> loans) {
 		Unifiable<LOption<Integer>> counted = lvar();
 		return Literal.<Integer> option(
-				count -> activeLoan(aggregating(LOANS, count), ignored(), memberId, ignored()), counted)
+				count -> activeLoan(countInt(count), ignored(), memberId, ignored()), counted)
 				.and(counted.unifies(some(loans))
 						.or(counted.unifies(none()).and(loans.unifies(0))));
 	}
