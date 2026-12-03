@@ -15,7 +15,7 @@ import static org.clauseway.library.Schema.tier;
 import static org.clauseway.logic.goals.Goal.defer;
 import static org.clauseway.logic.nogoods.Exclusion.exclude;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
-import static org.clauseway.pldb.relations.Ignored.ignored;
+import static org.clauseway.pldb.relations.markers.Ignored.ignored;
 
 import org.clauseway.logic.aggregate.Aggregate;
 import org.clauseway.logic.finitedomain.Dates;
