@@ -33,6 +33,14 @@ public class TierTest {
 	}
 
 	@Test
+	public void aTierThatLendsNothingDeniesAMemberWithNoLoans() {
+		// the member has no active loan to count: none is zero, and zero is at a limit of zero
+		Library lib = stocked().withTier("reader", 0, 7).withMember(102, "Kurt", "reader");
+		assertThat(lib.checkOutDenials(102, 1)).containsExactlyInAnyOrder("at loan limit");
+		assertThat(lib.checkOutDenials(101, 1)).isEmpty();
+	}
+
+	@Test
 	public void theDueDayComesFromTheMembersTier() {
 		Library lib = stocked()
 				.checkOut(500, 1, 100, day(10)).get()

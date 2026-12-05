@@ -14,12 +14,17 @@ import static org.clauseway.library.Schema.returned;
 import static org.clauseway.library.Schema.tier;
 import static org.clauseway.logic.goals.Goal.defer;
 import static org.clauseway.logic.nogoods.Exclusion.exclude;
+import static org.clauseway.logic.unification.structures.LOption.none;
+import static org.clauseway.logic.unification.structures.LOption.some;
 import static org.clauseway.logic.unification.terms.LVar.lvar;
-import static org.clauseway.pldb.relations.Ignored.ignored;
+import static org.clauseway.pldb.relations.markers.Aggregating.countInt;
+import static org.clauseway.pldb.relations.markers.Aggregating.min;
+import static org.clauseway.pldb.relations.markers.Ignored.ignored;
 
-import org.clauseway.logic.aggregate.Aggregate;
 import org.clauseway.logic.finitedomain.Dates;
 import org.clauseway.logic.finitedomain.Ints;
+import org.clauseway.logic.goals.Goal;
+import org.clauseway.logic.unification.structures.LOption;
 import org.clauseway.logic.unification.terms.Unifiable;
 import org.clauseway.pldb.AnswerSource;
 import java.time.LocalDate;
@@ -64,6 +69,19 @@ final class Rules {
 				.arg("isbn", isbn)
 				.solving(copy(db, copyId, isbn)
 						.and(exclude(activeLoan(ignored(), copyId, ignored(), ignored()))));
+	}
+
+	/**
+	 * The number of the member's active loans. A member with none has no
+	 * row to count, so the count gives no row; the option around it turns
+	 * that into the zero.
+	 */
+	private Goal activeLoans(Unifiable<Integer> memberId, Unifiable<Integer> loans) {
+		Unifiable<LOption<Integer>> counted = lvar();
+		return Literal.<Integer> option(
+				count -> activeLoan(countInt(count), ignored(), memberId, ignored()), counted)
+				.and(counted.unifies(some(loans))
+						.or(counted.unifies(none()).and(loans.unifies(0))));
 	}
 
 	/** active loan whose due day lies strictly before the given day. */
@@ -118,8 +136,7 @@ final class Rules {
 
 	/**
 	 * The member holding the title's oldest live reservation — ids are issued
-	 * in order, so min id is FIFO. Mode-restricted: the aggregate inside
-	 * needs the isbn ground at the probe.
+	 * in order, so min id is FIFO. The minimum is taken per title.
 	 */
 	Literal<?> queueHead(Unifiable<String> isbn, Unifiable<Integer> memberId) {
 		return Literal.relation(Rules.class, "queueHead")
@@ -127,7 +144,7 @@ final class Rules {
 				.arg("memberId", memberId)
 				.solving(defer(() -> {
 					Unifiable<Integer> minR = lvar();
-					return Aggregate.min(r -> liveReservation(r, isbn, lvar(), lvar()), minR)
+					return liveReservation(min(minR), isbn, ignored(), ignored())
 							.and(liveReservation(minR, isbn, memberId, lvar()));
 				}));
 	}
@@ -136,7 +153,6 @@ final class Rules {
 	 * The checkout policy as its own complement: one disjunct per violated
 	 * rule, each unifying the reason with its name. Permission is defined as
 	 * the ABSENCE of denials — there is no positive twin to drift from.
-	 * Mode-restricted: the loan-limit count needs member and copy ground.
 	 */
 	Literal<?> checkOutDenial(Unifiable<Integer> memberId, Unifiable<Integer> copyId,
 			Unifiable<String> reason) {
@@ -161,8 +177,7 @@ final class Rules {
 							Unifiable<Integer> n = lvar();
 							Unifiable<Integer> limit = lvar();
 							return loanPolicy(memberId, limit, lvar())
-									.and(Aggregate.<Integer> count(
-											l -> activeLoan(l, lvar(), memberId, lvar()), n))
+									.and(activeLoans(memberId, n))
 									.and(Ints.geq(n, limit))
 									.and(reason.unifies("at loan limit"));
 						}))
